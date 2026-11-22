@@ -7,7 +7,7 @@
   "scripts": {
     "start": "node server.js",
     "mock": "node mock/mock-v160hd.js --port 18023",
-    "demo": "bash demo.command"
+    "demo": "node mock/demo.js"
   },
   "dependencies": {
     "ws": "^8.18.0"

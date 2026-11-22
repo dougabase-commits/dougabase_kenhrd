@@ -40,7 +40,7 @@ Roland V-160HD のオーディオミキサーを PC から操作するソフト�
 
 ```
 npm install
-npm run demo        # または demo.command をダブルクリック
+npm run demo        # Mac は demo.command のダブルクリックでも可
 ```
 
 V-160HD のシミュレーター（`mock/mock-v160hd.js`）が起動し、そこに接続します。
