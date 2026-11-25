@@ -134,6 +134,7 @@ function build() {
     mastersEl.appendChild(v.el);
   }
   stripViews.forEach(refreshView);
+  if (typeof Midi !== 'undefined') Midi.afterBuild();
 }
 
 function createStrip(kind, getId, index, fixedLabel) {
@@ -238,6 +239,7 @@ function setFaderVisual(v, level) {
   v.fill.style.height = `${p * 100}%`;
   v.db.textContent = fmtLevel(level);
   v.fader.setAttribute('aria-valuetext', fmtLevel(level) + ' dB');
+  if (typeof Midi !== 'undefined') Midi.changed(v);
 }
 
 // レベル変更（UI→サーバー）。送信は ~30ms に間引き、最後の値は必ず送る。

@@ -190,6 +190,43 @@ dialog input { user-select: text; -webkit-user-select: text; }
 dialog .actions { display: flex; gap: 8px; margin-top: 8px; }
 dialog .spacer { flex: 1; }
 
+/* ===== MIDI ===== */
+.btn.small { padding: 3px 8px; font-size: 12px; }
+.btn:disabled { opacity: .35; cursor: default; }
+#midiBtn { display: flex; align-items: center; gap: 6px; }
+.midi-dot { width: 7px; height: 7px; border-radius: 50%; background: #555; }
+#midiBtn.on .midi-dot { background: var(--ok); }
+.midi-dot.rx { background: var(--warn) !important; box-shadow: 0 0 6px var(--warn); }
+.midi-bank { display: flex; align-items: center; gap: 4px; padding: 2px 6px; border: 1px solid var(--line); border-radius: 6px; font-size: 12px; font-variant-numeric: tabular-nums; }
+.midi-bank[hidden] { display: none; }
+.midi-bank span { min-width: 64px; text-align: center; color: var(--accent); font-weight: 600; }
+.strip.in-bank { border-top: 3px solid var(--accent); padding-top: 4px; }
+.strip.midi-wait .cap { outline: 2px dashed var(--warn); outline-offset: 2px; }
+body.midi-learn .fader-area, body.midi-learn .buttons button, body.midi-learn #bankPrev, body.midi-learn #bankNext { outline: 1px dashed #4aa3ff88; outline-offset: 1px; cursor: crosshair; }
+.learn-target { outline: 2px solid var(--warn) !important; background-color: #f5a52422 !important; }
+#midiBank .btn:disabled { opacity: .35; }
+body.midi-learn #midiBank .btn:disabled { opacity: 1; }
+#midiDialog { width: min(640px, calc(100vw - 32px)); }
+#midiDialog .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+#midiDialog .row { display: flex; gap: 8px; align-items: flex-end; margin-bottom: 12px; }
+#midiDialog .row label { margin-bottom: 0; }
+#midiDialog .grow { flex: 1; }
+#midiDialog .checks { display: flex; flex-direction: column; justify-content: center; }
+#midiDialog .checks label { margin-bottom: 6px; }
+#midiDialog .warn { color: #ffd28a; background: #3a2a10; padding: 8px; border-radius: 6px; }
+.monitor { font-size: 12px; color: var(--muted); background: #0e1013; padding: 6px 8px; border-radius: 6px; margin-bottom: 10px; font-family: ui-monospace, Menlo, Consolas, monospace; }
+.monitor span { color: var(--text); }
+.maps-head { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; font-size: 12px; color: var(--muted); }
+.maps-head .spacer { flex: 1; }
+.maps { list-style: none; margin: 0; padding: 0; max-height: 240px; overflow-y: auto; border: 1px solid var(--line); border-radius: 6px; }
+.maps li { display: grid; grid-template-columns: 9.5em 1.2em 1fr auto; align-items: center; gap: 4px; padding: 4px 8px; border-bottom: 1px solid var(--line); font-size: 12px; }
+.maps li:last-child { border-bottom: 0; }
+.maps li.empty { display: block; color: var(--muted); }
+.maps .arrow { color: var(--muted); }
+.maps .del { background: none; border: 0; color: var(--muted); cursor: pointer; font-size: 13px; }
+.maps .del:hover { color: var(--mute); }
+@media (max-width: 560px) { #midiDialog .grid2 { grid-template-columns: 1fr; } }
+
 @media (max-width: 700px) {
   .brand span, .seg span { display: none; }
   :root { --strip-w: 72px; }

@@ -18,6 +18,12 @@
           <option value="PFL">PRE (PFL)</option>
         </select>
       </label>
+      <div class="midi-bank" id="midiBank" hidden title="MIDIコントローラーが操作するチャンネル">
+        <button id="bankPrev" class="btn small">◀</button>
+        <span id="bankLabel">CH 1–8</span>
+        <button id="bankNext" class="btn small">▶</button>
+      </div>
+      <button id="midiBtn" class="btn" title="MIDIコントローラーの設定"><span class="midi-dot" id="midiDot"></span>MIDI</button>
       <button id="editBtn" class="btn" title="チャンネルの割り当て・名前を編集">CH 編集</button>
       <button id="connBtn" class="btn primary">接続設定</button>
     </div>
@@ -47,6 +53,45 @@
     </form>
   </dialog>
 
+  <dialog id="midiDialog">
+    <form method="dialog">
+      <h2>MIDI コントローラー</h2>
+      <p id="midiUnsupported" class="hint warn" hidden></p>
+      <div class="grid2">
+        <label>入力デバイス（フェーダー・ボタン）<select id="midiIn"></select></label>
+        <label>出力デバイス（モーターフェーダー・LED）<select id="midiOut"></select></label>
+      </div>
+      <div class="row">
+        <label class="grow">プリセット<select id="midiPreset"></select></label>
+        <button type="button" id="midiApplyPreset" class="btn">適用</button>
+      </div>
+      <div class="grid2">
+        <label>バンク
+          <select id="midiBankSize">
+            <option value="8">8ch × 2 バンク（◀▶ で 1–8 / 9–16 を切替）</option>
+            <option value="16">16ch（バンクなし）</option>
+          </select>
+        </label>
+        <div class="checks">
+          <label class="check"><input type="checkbox" id="midiPickup"> ピックアップ（フェーダー位置が合うまで反映しない）</label>
+          <label class="check"><input type="checkbox" id="midiFeedback"> 画面の変化をコントローラーへ送る</label>
+        </div>
+      </div>
+      <div class="monitor">受信: <span id="midiMonitor"></span></div>
+      <div class="maps-head">
+        <span>割り当て</span>
+        <span class="spacer"></span>
+        <button type="button" id="midiClear" class="btn small">全削除</button>
+        <button type="button" id="midiLearn" class="btn small primary">MIDIラーン</button>
+      </div>
+      <ul id="midiMaps" class="maps"></ul>
+      <div class="actions">
+        <span class="spacer"></span>
+        <button value="close" class="btn primary">閉じる</button>
+      </div>
+    </form>
+  </dialog>
+
   <template id="stripTpl">
     <div class="strip">
       <div class="strip-head">
@@ -72,5 +117,6 @@
   </template>
 
   <script src="app.js"></script>
+  <script src="midi.js"></script>
 </body>
 </html>
