@@ -7,6 +7,9 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#000000">
+<meta name="apple-mobile-web-app-title" content="TCストップウォッチ">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <title>タイムコード・ストップウォッチ</title>
 <meta name="claude:search" content="iPadのブラウザで動くタイムコード表示のストップウォッチ。黒地に大きなHH:MM:SS:FFを表示し、フレームごとに光るマス目と毎秒のフラッシュ・ビープで、複数カメラで同時に撮影した映像の同期確認に使える。23.976〜60fps、ドロップフレーム、時刻(TOD)モード、マーク記録に対応。カチンコやシンクスレートのような使い方ができる。">
 <style>
@@ -304,6 +307,7 @@ document.addEventListener('keydown', e => {
 
 syncUI();
 requestAnimationFrame(loop);
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 }
 </script>
 </body>
