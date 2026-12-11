@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#000000">
+<title>タイムコード・ストップウォッチ</title>
+<meta name="claude:search" content="iPadのブラウザで動くタイムコード表示のストップウォッチ。黒地に大きなHH:MM:SS:FFを表示し、フレームごとに光るマス目と毎秒のフラッシュ・ビープで、複数カメラで同時に撮影した映像の同期確認に使える。23.976〜60fps、ドロップフレーム、時刻(TOD)モード、マーク記録に対応。カチンコやシンクスレートのような使い方ができる。">
+<style>
+/* VOICE: 撮影現場の機材。無駄なし、遠くから読める、誤操作しない
+   IDEA: 電子スレート（カチンコ）のタイムコード表示部
+   PICTURE: 画面いっぱいのタイムコードと、フレームごとに点灯するマス目
+   COLOUR and TYPE: 純黒地に白文字、点灯マスは緑、毎秒フラッシュは白。等幅の数字
+   LAYOUT: 上に状態表示、中央にTC、その下にフレーム帯、最下部に隠せる操作バー */
+:root{color-scheme:dark;--bg:#000;--ink:#fff;--dim:#8a8f98;--on:#39ff7a;--off:#1b1f24;--warn:#ff5a4f;--bar:#111418}
+*{box-sizing:border-box;min-width:0;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 -apple-system,BlinkMacSystemFont,"Hiragino Sans","Helvetica Neue",sans-serif;overflow:hidden;touch-action:manipulation;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+#app{height:100%;display:flex;flex-direction:column}
+#stage{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:2.2vh;padding:2vh 2vw;position:relative}
+#status{display:flex;gap:2.4vw;align-items:center;font:600 clamp(16px,2.6vw,34px)/1 ui-monospace,Menlo,monospace;color:var(--dim);flex-wrap:wrap;justify-content:center}
+#status b{color:var(--ink);font-weight:700}
+#run{padding:.25em .6em;border-radius:.3em;background:var(--off);color:var(--dim)}
+#run.on{background:var(--warn);color:#fff}
+#tc{font:700 clamp(40px,15.2vw,20vh)/1 ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-variant-numeric:tabular-nums;letter-spacing:-.02em;white-space:nowrap}
+#tc .ff{color:var(--on)}
+#strip{display:grid;gap:.4vw;width:min(96vw,1400px)}
+#strip i{display:block;height:clamp(18px,5vh,64px);background:var(--off);border-radius:3px}
+#strip i.tick{background:#2c333b}
+#strip i.on{background:var(--on)}
+#strip i.past{background:#174d2b}
+#secs{display:grid;grid-template-columns:repeat(10,1fr);gap:.4vw;width:min(96vw,1400px)}
+#secs i{display:block;height:clamp(8px,2vh,24px);background:var(--off);border-radius:2px}
+#secs i.on{background:#fff}
+#info{font:600 clamp(14px,1.8vw,24px)/1.2 ui-monospace,Menlo,monospace;color:var(--dim);text-align:center;min-height:1.2em}
+body.flash{background:#fff}
+body.flash #tc,body.flash #status b{color:#000}
+body.flash #tc .ff{color:#000}
+#bar{background:var(--bar);border-top:1px solid #222;padding:10px max(12px,2vw);display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#bar.hide{display:none}
+body.ui-off #hint{display:block}
+button,select,input{font:600 16px/1 -apple-system,sans-serif;color:#fff;background:#262b31;border:1px solid #3a4048;border-radius:10px;min-height:48px;padding:0 16px}
+button:active{background:#3a4048}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--on);outline-offset:2px}
+#go{background:#1f6b3a;border-color:#2f8f52;min-width:120px;font-size:18px}
+#go.on{background:#8a2420;border-color:#b5342e}
+#mark{background:#2a3f6b;border-color:#3c5894}
+.sp{flex:1}
+label{display:flex;align-items:center;gap:6px;color:var(--dim);font-size:14px}
+input[type=text]{width:9.5em;font-family:ui-monospace,Menlo,monospace;-webkit-user-select:text;user-select:text}
+input[type=checkbox]{min-height:0;width:24px;height:24px;accent-color:var(--on)}
+#marks{position:absolute;right:2vw;top:2vh;max-height:60vh;overflow:auto;font:600 15px/1.6 ui-monospace,Menlo,monospace;color:var(--dim);text-align:right}
+#marks b{color:#9db7ff}
+#hint{display:none;position:absolute;left:0;right:0;bottom:1vh;text-align:center;color:#333;font-size:13px}
+@media (orientation:portrait){#tc{font-size:clamp(36px,15vw,13vh)}}
+@media (max-width:700px){button,select{padding:0 10px;font-size:15px}#go{min-width:90px}}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="stage">
+    <div id="status"><span id="run">STOP</span><span>MODE <b id="sMode">SW</b></span><span>FPS <b id="sFps">29.97 DF</b></span></div>
+    <div id="tc">00:00:00:<span class="ff">00</span></div>
+    <div id="strip"></div>
+    <div id="secs"></div>
+    <div id="info"></div>
+    <div id="marks"></div>
+    <div id="hint">画面をタップすると操作バーを表示</div>
+  </div>
+  <div id="bar">
+    <button id="go">スタート</button>
+    <button id="reset">リセット</button>
+    <button id="mark">マーク</button>
+    <select id="mode" aria-label="モード">
+      <option value="sw">ストップウォッチ</option>
+      <option value="tod">時刻 (TOD)</option>
+    </select>
+    <select id="fps" aria-label="フレームレート">
+      <option value="23.976">23.976</option>
+      <option value="24">24</option>
+      <option value="25">25</option>
+      <option value="29.97df">29.97 DF</option>
+      <option value="29.97">29.97 NDF</option>
+      <option value="30">30</option>
+      <option value="50">50</option>
+      <option value="59.94df">59.94 DF</option>
+      <option value="59.94">59.94 NDF</option>
+      <option value="60">60</option>
+    </select>
+    <label>開始TC <input id="start" type="text" value="00:00:00:00" inputmode="numeric" autocomplete="off"></label>
+    <select id="cue" aria-label="合図の間隔">
+      <option value="1">合図: 毎秒</option>
+      <option value="10">合図: 10秒ごと</option>
+      <option value="60">合図: 1分ごと</option>
+    </select>
+    <label><input id="flash" type="checkbox" checked>フラッシュ</label>
+    <label><input id="beep" type="checkbox">ビープ</label>
+    <span class="sp"></span>
+    <button id="clear">マーク消去</button>
+    <button id="fs">全画面</button>
+    <button id="hide">操作バーを隠す</button>
+  </div>
+</div>
+<script>
+{
+const $ = id => document.getElementById(id);
+const FPS = {
+  '23.976':{nom:24,rate:24000/1001,df:false,label:'23.976'},
+  '24':{nom:24,rate:24,df:false,label:'24'},
+  '25':{nom:25,rate:25,df:false,label:'25'},
+  '29.97df':{nom:30,rate:30000/1001,df:true,label:'29.97 DF'},
+  '29.97':{nom:30,rate:30000/1001,df:false,label:'29.97 NDF'},
+  '30':{nom:30,rate:30,df:false,label:'30'},
+  '50':{nom:50,rate:50,df:false,label:'50'},
+  '59.94df':{nom:60,rate:60000/1001,df:true,label:'59.94 DF'},
+  '59.94':{nom:60,rate:60000/1001,df:false,label:'59.94 NDF'},
+  '60':{nom:60,rate:60,df:false,label:'60'}
+};
+const st = {mode:'sw', fps:'29.97df', start:'00:00:00:00', cue:'1', flash:true, beep:false};
+try { Object.assign(st, JSON.parse(localStorage.getItem('tcsw') || '{}')); } catch (e) {}
+const save = () => { try { localStorage.setItem('tcsw', JSON.stringify(st)); } catch (e) {} };
+
+let running = false, t0 = 0, acc = 0;      // acc: 停止中までの経過秒
+let marks = [], lastFrame = -1, lastSecKey = null, beepScheduledFor = null, actx = null;
+const F = () => FPS[st.fps];
+const p2 = n => String(n).padStart(2, '0');
+
+// フレーム番号 → タイムコード（ドロップフレーム対応）
+function toTC(frame, f) {
+  const nom = f.nom, day = nom * 86400;
+  if (f.df) {
+    const drop = nom === 30 ? 2 : 4;
+    const per10 = nom * 600 - drop * 9, perMin = nom * 60 - drop;
+    const dayDf = day - drop * (1440 - 144);
+    frame = ((frame % dayDf) + dayDf) % dayDf;
+    const d = Math.floor(frame / per10), m = frame % per10;
+    frame += drop * 9 * d + (m > drop ? drop * Math.floor((m - drop) / perMin) : 0);
+  } else frame = ((frame % day) + day) % day;
+  return {h: Math.floor(frame / (nom * 3600)) % 24, m: Math.floor(frame / (nom * 60)) % 60,
+          s: Math.floor(frame / nom) % 60, f: frame % nom};
+}
+// タイムコード文字列 → フレーム番号
+function fromTC(str, f) {
+  const p = (str.match(/\d+/g) || []).map(Number);
+  while (p.length < 4) p.unshift(0);
+  const [h, m, s, fr] = p.slice(-4);
+  let n = ((h * 60 + m) * 60 + s) * f.nom + Math.min(fr, f.nom - 1);
+  if (f.df) { const tm = h * 60 + m; n -= (f.nom === 30 ? 2 : 4) * (tm - Math.floor(tm / 10)); }
+  return n;
+}
+const fmt = (t, f) => `${p2(t.h)}:${p2(t.m)}:${p2(t.s)}${f.df ? ';' : ':'}${p2(t.f)}`;
+
+// 経過秒（ストップウォッチ）または当日0時からの秒（TOD）
+function nowSec() {
+  if (st.mode === 'tod') {
+    const d = new Date();
+    return (d - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 1000;
+  }
+  return running ? acc + (performance.now() - t0) / 1000 : acc;
+}
+function frameAt(sec) {
+  const f = F();
+  const base = st.mode === 'tod' ? 0 : fromTC(st.start, f);
+  return base + Math.floor(sec * f.rate + 1e-6);
+}
+
+// 表示部の組み立て
+function buildStrip() {
+  const n = F().nom, s = $('strip');
+  s.style.gridTemplateColumns = `repeat(${n > 30 ? 30 : n},1fr)`;
+  s.innerHTML = Array.from({length: n}, (_, i) => `<i class="${i % 5 === 0 ? 'tick' : ''}"></i>`).join('');
+  $('secs').innerHTML = '<i></i>'.repeat(10);
+  lastFrame = -1;
+}
+function syncUI() {
+  $('mode').value = st.mode; $('fps').value = st.fps; $('start').value = st.start;
+  $('cue').value = st.cue; $('flash').checked = st.flash; $('beep').checked = st.beep;
+  $('sMode').textContent = st.mode === 'tod' ? 'TOD' : 'SW';
+  $('sFps').textContent = F().label;
+  const live = st.mode === 'tod' || running;
+  $('run').textContent = st.mode === 'tod' ? 'CLOCK' : running ? 'REC' : 'STOP';
+  $('run').classList.toggle('on', live);
+  $('go').textContent = running ? 'ストップ' : 'スタート';
+  $('go').classList.toggle('on', running);
+  $('go').disabled = $('reset').disabled = st.mode === 'tod';
+  $('start').disabled = st.mode === 'tod';
+  buildStrip(); draw(true);
+}
+
+function draw(force) {
+  const f = F(), sec = nowSec(), fr = frameAt(sec);
+  if (fr !== lastFrame || force) {
+    const t = toTC(fr, f), str = fmt(t, f);
+    $('tc').innerHTML = `${str.slice(0, 9)}<span class="ff">${str.slice(9)}</span>`;
+    const cells = $('strip').children;
+    for (let i = 0; i < cells.length; i++)
+      cells[i].className = i === t.f ? 'on' : i < t.f ? 'past' : i % 5 === 0 ? 'tick' : '';
+    const sc = $('secs').children;
+    for (let i = 0; i < 10; i++) sc[i].className = i <= t.s % 10 ? 'on' : '';
+    const live = st.mode === 'tod' || running;
+    const cueN = +st.cue;
+    const onCue = live && t.f === 0 && t.s % cueN === 0;
+    document.body.classList.toggle('flash', st.flash && onCue && fr !== lastFrame);
+    $('info').textContent = st.mode === 'sw' ? `経過 ${(sec).toFixed(3)} 秒 / ${fr - fromTC(st.start, f)} フレーム` : new Date().toLocaleDateString('ja-JP');
+    lastFrame = fr;
+  }
+  scheduleBeep(sec, f);
+}
+
+// ビープ：次の合図の瞬間をオーディオクロックで予約して鳴らす（rAFのばらつきを避ける）
+function scheduleBeep(sec, f) {
+  if (!st.beep || !actx || !(st.mode === 'tod' || running)) return;
+  const cueN = +st.cue;
+  // 合図はTCの秒境界。開始TC分のずれを考慮して、次の境界までの実時間を求める
+  const fr = frameAt(sec), t = toTC(fr, f);
+  const framesToNextSec = f.nom - t.f;
+  const nextFr = fr + framesToNextSec;
+  const nt = toTC(nextFr, f);
+  if (nt.s % cueN !== 0) return;
+  const base = st.mode === 'tod' ? 0 : fromTC(st.start, f);
+  const nextSec = (nextFr - base) / f.rate;
+  const dt = nextSec - sec;
+  if (dt > 0.25 || dt < 0) return;
+  const key = st.mode + nextFr;
+  if (beepScheduledFor === key) return;
+  beepScheduledFor = key;
+  const at = actx.currentTime + dt - (actx.outputLatency || 0);
+  const o = actx.createOscillator(), g = actx.createGain();
+  o.frequency.value = nt.s === 0 ? 1500 : 1000;
+  g.gain.setValueAtTime(0, Math.max(at, actx.currentTime));
+  g.gain.setValueAtTime(0.6, Math.max(at, actx.currentTime));
+  g.gain.setValueAtTime(0, Math.max(at, actx.currentTime) + 1 / f.rate);
+  o.connect(g).connect(actx.destination);
+  o.start(Math.max(at, actx.currentTime)); o.stop(Math.max(at, actx.currentTime) + 0.1);
+}
+function ensureAudio() {
+  try {
+    if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === 'suspended') actx.resume();
+  } catch (e) {}
+}
+
+// 画面スリープ防止
+let lock = null;
+async function wake() {
+  try { if ('wakeLock' in navigator && !lock) { lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release', () => lock = null); } } catch (e) {}
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') wake(); });
+
+function loop() { draw(false); requestAnimationFrame(loop); }
+
+// 操作
+function toggle() {
+  if (st.mode === 'tod') return;
+  ensureAudio(); wake();
+  if (running) { acc += (performance.now() - t0) / 1000; running = false; }
+  else { t0 = performance.now(); running = true; }
+  syncUI();
+}
+function reset() { running = false; acc = 0; marks = []; renderMarks(); syncUI(); }
+function mark() {
+  const f = F(), fr = frameAt(nowSec());
+  marks.unshift(fmt(toTC(fr, f), f));
+  renderMarks();
+}
+function renderMarks() {
+  $('marks').innerHTML = marks.slice(0, 20).map((m, i) => `<div>#${marks.length - i} <b>${m}</b></div>`).join('');
+}
+$('go').onclick = toggle;
+$('reset').onclick = reset;
+$('mark').onclick = () => { mark(); wake(); };
+$('clear').onclick = () => { marks = []; renderMarks(); };
+$('mode').onchange = e => { st.mode = e.target.value; running = false; acc = 0; save(); syncUI(); };
+$('fps').onchange = e => { st.fps = e.target.value; save(); syncUI(); };
+$('cue').onchange = e => { st.cue = e.target.value; save(); };
+$('flash').onchange = e => { st.flash = e.target.checked; save(); };
+$('beep').onchange = e => { st.beep = e.target.checked; if (st.beep) ensureAudio(); save(); };
+$('start').onchange = e => {
+  const f = F(); st.start = fmt(toTC(fromTC(e.target.value, f), f), f).replace(';', ':');
+  save(); syncUI();
+};
+$('hide').onclick = () => { $('bar').classList.add('hide'); document.body.classList.add('ui-off'); wake(); };
+$('stage').onclick = () => { $('bar').classList.remove('hide'); document.body.classList.remove('ui-off'); };
+$('fs').onclick = () => {
+  const d = document, el = d.documentElement;
+  try {
+    if (d.fullscreenElement || d.webkitFullscreenElement) (d.exitFullscreen || d.webkitExitFullscreen).call(d);
+    else { const p = (el.requestFullscreen || el.webkitRequestFullscreen).call(el); if (p && p.catch) p.catch(() => {}); }
+  } catch (e) {}
+  wake();
+};
+// キーボード（外付けキーボード用）：Space=開始/停止, M=マーク, R=リセット, H=操作バー
+document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT') return;
+  if (e.code === 'Space') { e.preventDefault(); toggle(); }
+  else if (e.key === 'm' || e.key === 'M') mark();
+  else if (e.key === 'r' || e.key === 'R') reset();
+  else if (e.key === 'h' || e.key === 'H') document.body.classList.toggle('ui-off', $('bar').classList.toggle('hide'));
+});
+
+syncUI();
+requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
